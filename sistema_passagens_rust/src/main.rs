@@ -60,7 +60,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // API REST: Listar voos
             (Method::Get, "/api/voos") => {
                 match db::buscar_todos_voos(&db) {
-                    // BUG 1 (Manutenção): Retorna inclusive voos inativos (ativo == false) para o frontend
                     Ok(voos) => responder_json(request, 200, serde_json::to_string(&voos).unwrap()),
                     Err(e) => responder_json(request, 500, format!(r#"{{"erro":"{}"}}"#, e)),
                 }
