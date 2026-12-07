@@ -81,7 +81,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 };
 
-                // BUG 2 (Manutenção): Não valida se nome_passageiro ou documento estão vazios/curtos
+                let nome = payload.nome_passageiro.trim();
+                let documento = payload.documento.trim();
+
+                if nome.is_empty() || nome.len() < 3 {
+                    responder_json(request, 400, r#"{"erro":"Nome do passageiro inválido"}"#.into());
+                    continue;
+                }
+                if documento.is_empty() || documento.len() < 5 {
+                    responder_json(request, 400, r#"{"erro":"Documento inválido"}"#.into());
+                    continue;
+                }
+
                 let mut voo = match db::obter_voo(&db, payload.voo_id) {
                     Ok(Some(v)) => v,
                     _ => {
@@ -99,8 +110,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let localizador = gerar_localizador();
                 let reserva = Reserva {
                     codigo_localizador: localizador.clone(),
-                    nome_passageiro: payload.nome_passageiro,
-                    documento: payload.documento,
+                    nome_passageiro: nome.to_string(),
+                    documento: documento.to_string(),
                     voo_id: voo.id,
                 };
 
