@@ -130,7 +130,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
              responder_json(request, 201, serde_json::to_string(&reserva).unwrap());
             }
-            
+
             // API REST: Listar reservas
             (Method::Get, "/api/reservas") => {
                 match db::buscar_todas_reservas(&db) {
@@ -160,4 +160,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     Ok(())
+}
+
+fn passageiro_valido(nome: &str, documento: &str) -> bool {
+    let nome = nome.trim();
+    let documento = documento.trim();
+    !nome.is_empty() && nome.len() >= 3
+        && !documento.is_empty() && documento.len() >= 5
+}
+
+fn pode_vender(voo_ativo: bool, assentos: i32) -> bool {
+    voo_ativo && assentos > 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn valida_regras_passageiro() {
+        assert!(!passageiro_valido("", "12345"));      // nome vazio -> inválido
+        assert!(!passageiro_valido("   ", "12345"));   // nome só espaços -> inválido
+        assert!(!passageiro_valido("Maria", ""));      // documento vazio -> inválido
+        assert!(!passageiro_valido("Maria", "   "));   // documento só espaços -> inválido
+        assert!(passageiro_valido("Maria", "12345"));  // válido
+    }
+
+    #[test]
+    fn valida_regras_capacidade_e_status_voo() {
+        assert!(!pode_vender(true, 0));   // assentos zero -> lotado
+        assert!(!pode_vender(true, -1));  // assentos negativos -> lotado
+        assert!(pode_vender(true, 1));    // assentos positivos -> permitido
+        assert!(!pode_vender(false, 10)); // voo inativo -> bloqueado
+    }
 }
