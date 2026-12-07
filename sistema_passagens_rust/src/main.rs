@@ -101,27 +101,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 };
 
-                // BUG 3 (Manutenção): Permite vender quando assentos_disponiveis == 0 (< 0 em vez de <= 0)
-                if voo.assentos_disponiveis < 0 {
-                    responder_json(request, 409, r#"{"erro":"Voo lotado"}"#.into());
-                    continue;
-                }
+                if !voo.ativo {
+                 responder_json(request, 409, r#"{"erro":"Voo inativo"}"#.into());
+                 continue;
+             }
+             if voo.assentos_disponiveis <= 0 {
+                 responder_json(request, 409, r#"{"erro":"Voo lotado"}"#.into());
+                 continue;
+             }
 
-                let localizador = gerar_localizador();
-                let reserva = Reserva {
-                    codigo_localizador: localizador.clone(),
-                    nome_passageiro: nome.to_string(),
-                    documento: documento.to_string(),
-                    voo_id: voo.id,
-                };
+             let localizador = gerar_localizador();
+             let reserva = Reserva {
+                 codigo_localizador: localizador.clone(),
+                 nome_passageiro: nome.to_string(),
+                 documento: documento.to_string(),
+                 voo_id: voo.id,
+             };
 
-                voo.assentos_disponiveis -= 1;
-                let _ = db::salvar_voo(&db, &voo);
-                let _ = db::salvar_reserva(&db, &reserva);
+             voo.assentos_disponiveis -= 1;
+             if let Err(e) = db::salvar_voo(&db, &voo) {
+                 responder_json(request, 500, format!(r#"{{"erro":"Falha ao atualizar assentos: {}"}}"#, e));
+                 continue;
+             }
+             if let Err(e) = db::salvar_reserva(&db, &reserva) {
+                 responder_json(request, 500, format!(r#"{{"erro":"Falha ao salvar reserva: {}"}}"#, e));
+                 continue;
+             }
 
-                responder_json(request, 201, serde_json::to_string(&reserva).unwrap());
+             responder_json(request, 201, serde_json::to_string(&reserva).unwrap());
             }
-
+            
             // API REST: Listar reservas
             (Method::Get, "/api/reservas") => {
                 match db::buscar_todas_reservas(&db) {
